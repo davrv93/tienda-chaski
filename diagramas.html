@@ -46,7 +46,7 @@
       <div class="contenido">
         <h1>Diagramas del proyecto</h1>
         <p class="suave">Cómo está armado el sistema, de lo general a lo particular. Cada dibujo sale de un archivo <span class="codigo">.mmd</span> de la carpeta <span class="codigo">docs/diagramas</span>.</p>
-        <p class="mensaje-error" id="sin-mermaid" role="status" hidden>No se pudo cargar la librería de dibujo (no hay acceso al CDN y falta docs/vendor/mermaid.min.js). Se muestra el texto de cada diagrama.</p>
+        <p class="mensaje-error" id="sin-mermaid" role="status" hidden>No se pudo cargar la librería de dibujo (falta docs/vendor/mermaid.min.js y no hay acceso al CDN). Se muestra el texto de cada diagrama.</p>
         <div id="laminas"></div>
       </div>
     </div>
@@ -67,6 +67,7 @@
       ['09-secuencia-reembolso', 'Reembolso', 'Primero la pasarela, después la base. Los candados evitan pedir dos veces la misma devolución.'],
       ['10-ciclo-peticion', 'Ciclo de una petición en Chaski', 'Desde que se acepta la conexión hasta la respuesta, con cada punto donde puede salir un error.'],
       ['11-flujo-stock', 'Kárdex', 'Qué operación genera qué movimiento. Todo pasa por una sola función, stock::mover.'],
+      ['12-en-el-navegador', 'La misma tienda en el navegador', 'Dos anfitriones para el mismo código: el servidor nativo y el navegador con WebAssembly.'],
     ];
 
     const $ = s => document.querySelector(s);
@@ -113,15 +114,16 @@
       }
     }));
 
-    // Primero el CDN: así el servidor no gasta memoria sirviendo 3 MB. Si no responde
-    // (sin internet o bloqueado), se usa la copia que viene en docs/vendor.
+    // Primero la copia que viene en docs/vendor: funciona sin internet y Chaski la
+    // envía por trozos, así que no le cuesta memoria. El CDN queda como respaldo.
     let mermaid = null;
     try {
-      mermaid = (await import('https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs')).default;
-    } catch {
+      await new Promise((ok, mal) => document.head.append(el('script', { src: 'docs/vendor/mermaid.min.js', onload: ok, onerror: mal })));
+      mermaid = window.mermaid || null;
+    } catch {}
+    if (!mermaid) {
       try {
-        await new Promise((ok, mal) => document.head.append(el('script', { src: 'docs/vendor/mermaid.min.js', onload: ok, onerror: mal })));
-        mermaid = window.mermaid || null;
+        mermaid = (await import('https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs')).default;
       } catch {}
     }
     if (!mermaid) {

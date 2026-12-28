@@ -176,11 +176,19 @@ function iniciarMedidor() {
       try {
         const s = await api('/api/sistema');
         ultimoSistema = s;
+        // «RAM» es la residente: cuenta también las bibliotecas del sistema que el proceso
+        // comparte con otros. «propia» es la que solo existe por este programa.
+        const megas = bytes => (bytes / 1048576).toFixed(1).replace('.', ',') + ' MB';
         const ram = s.memoria
-          ? [el('span', {}, 'RAM ', el('b', {}, s.memoria_legible)), el('span', {}, 'pico ', el('b', {}, s.pico_legible))]
+          ? [el('span', { title: 'Memoria residente: incluye bibliotecas del sistema compartidas con otros programas' }, 'RAM ', el('b', {}, s.memoria_legible)),
+            s.memoria.propia_bytes && el('span', { title: 'Memoria que es solo de este programa' }, 'propia ', el('b', {}, megas(s.memoria.propia_bytes))),
+            el('span', { title: 'Lo máximo que llegó a usar desde que arrancó' }, 'pico ', el('b', {}, s.pico_legible))]
           : [el('span', {}, 'RAM no disponible')];
         const quien = `${mayuscula(s.framework)} ${s.version}`;
         if (enNavegador) pintar(pie, el('span', {}, `${quien} en tu navegador`), el('span', {}, 'WASM ', el('b', {}, s.memoria_legible)),
+          el('span', {}, `${s.peticiones} peticiones`), el('span', {}, `activo ${duracion(s.segundos_activo)}`));
+        // En Cloudflare no hay proceso que medir: llega la memoria del módulo WASM.
+        else if (s.entorno === 'cloudflare') pintar(pie, el('span', {}, `${quien} en Cloudflare`), el('span', {}, 'WASM ', el('b', {}, s.memoria_legible)),
           el('span', {}, `${s.peticiones} peticiones`), el('span', {}, `activo ${duracion(s.segundos_activo)}`));
         else pintar(pie, el('span', {}, quien), ...ram,
           el('span', {}, `${s.peticiones} peticiones`), el('span', {}, `activo ${duracion(s.segundos_activo)}`));

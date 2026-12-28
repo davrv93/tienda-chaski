@@ -4,7 +4,12 @@ Tienda de ejemplo con módulos de stock, pedidos, ventas y reportes, escrita en 
 y compilada a WebAssembly. Corre entera en tu navegador: no hay servidor.
 
 - Los datos se guardan solo en tu equipo (`localStorage`).
-- Los pagos son **simulados**: no se cobra dinero real.
+- El pago se pide con el **formulario de Culqi** (Checkout v4) en modo de prueba.
+  Tarjeta de prueba: `4111 1111 1111 1111`, cualquier fecha futura y CVV `123`.
+- El cargo se **simula**: cobrar exige la llave secreta, y esa no puede vivir en una
+  página. No se cobra dinero real.
+- Debajo del botón de pago hay un enlace para probar un rechazo o la verificación
+  del banco.
 - Clave del panel de administración: `demo`.
 
 La versión con servidor propio (framework Chaski) y cobro real con la API de Culqi

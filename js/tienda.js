@@ -174,11 +174,18 @@ function pintarCarrito() {
   pintar(cierre, botonPagar(totalCarrito()));
 }
 
+/** Sitio estático: el formulario es el de Culqi (llave pública de prueba) y el cargo lo aprueba la pasarela simulada. */
+const conCulqiSimulado = () => Boolean(config?.culqi_publica) && config.pasarela === 'simulada';
+
 function botonPagar(total) {
   return [
     el('p', { class: 'mensaje-error', role: 'alert', style: 'margin-top:0.75rem', hidden: !errorPago }, errorPago),
     el('button', { type: 'button', class: 'boton ancho', style: 'margin-top:0.9rem', disabled: pagando || !config, onclick: iniciarPago },
       pagando ? textoPago : `Pagar ${soles(total)}`),
+    // Con el formulario de Culqi delante de la pasarela simulada, los casos que no
+    // son «aprobado» se prueban aparte: una tarjeta de prueba siempre pasaría.
+    conCulqiSimulado() && el('p', { style: 'margin-top:0.6rem; text-align:center' },
+      el('button', { type: 'button', class: 'enlace', disabled: pagando, onclick: () => iniciarPago(true) }, 'Probar un rechazo o la verificación del banco')),
   ];
 }
 
@@ -309,7 +316,7 @@ async function cancelarPedido() {
 function ocupar(texto) { pagando = true; textoPago = texto; pintarCarrito(); }
 function liberar() { pagando = false; pintarTodo(); }
 
-async function iniciarPago() {
+async function iniciarPago(sinFormulario) {
   if (pagando || !config) return;
   errorPago = '';
   if (!pedido) {
@@ -328,7 +335,8 @@ async function iniciarPago() {
     liberar();
     cargarCatalogo(); // el stock reservado ya no está disponible
   }
-  if (config.culqi_publica) await abrirCulqi();
+  // `sinFormulario` llega como `true` solo desde el enlace de casos de prueba (un clic normal trae el evento).
+  if (config.culqi_publica && sinFormulario !== true) await abrirCulqi();
   else pagoSimulado();
 }
 
@@ -345,7 +353,7 @@ async function enviarPago(token, auth3ds) {
     if (r.necesita_3ds) {
       liberar();
       if (auth3ds) { errorPago = 'Tu banco no confirmó el pago. Intenta con otra tarjeta.'; return pintarCarrito(); }
-      return config.culqi_publica ? await autenticar3DS(token) : confirmarBancoSimulado(token);
+      return config.pasarela === 'simulada' ? confirmarBancoSimulado(token) : await autenticar3DS(token);
     }
     mostrarComprobante(r.pedido);
     liberar();
@@ -485,9 +493,10 @@ function mostrarComprobante(p) {
     el('p', { class: 'suave' }, `Gracias, ${p.cliente.nombre}. Guarda el código de tu pedido.`),
     el('dl', {},
       dato('Pedido', p.codigo, 'codigo'),
-      dato('Fecha', fechaHora(v?.creado_en || p.actualizado_en || p.creado_en)),
+      dato('Fecha', fechaHora(v?.creado_en || p.creado_en)),
       dato('Medio de pago', v && nombreMedio(v.medio)),
       dato('Código de cargo', v?.cargo_id, 'codigo'),
+      dato('Cargo', v?.pasarela === 'simulada' && v.medio !== 'simulado' && 'Simulado: no se movió dinero'),
       dato('Correo', p.cliente.email)),
     el('ul', { class: 'lineas' }, p.items.map(i => lineaCarrito(i.nombre, i.precio_centimos, i.cantidad))),
     totales(p.total_centimos),
@@ -526,7 +535,7 @@ async function cargarConfig() {
     ? 'Modo de prueba con pagos simulados: no se cobra dinero real.'
     : 'Modo de prueba: no se cobra dinero real.';
   cinta.hidden = !config.modo_prueba;
-  if (config.culqi_publica) {
+  if (config.culqi_publica && config.pasarela !== 'simulada') {
     // Huella del dispositivo para el 3DS; si no carga, se cobra sin ella.
     cargarScript('https://3ds.culqi.com')
       .then(() => { Culqi3DS.publicKey = config.culqi_publica; return Culqi3DS.generateDevice(); })

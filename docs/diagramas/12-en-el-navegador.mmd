@@ -1,0 +1,16 @@
+flowchart TB
+  subgraph nativo["Servidor nativo"]
+    n1["Web: tienda.js y admin.js"]
+    n2["Chaski: sockets, portero e hilos"]
+    n1 -->|"HTTP por la red"| n2
+  end
+  subgraph enweb["Dentro del navegador"]
+    w1["La misma web y navegador.js"]
+    w2["Tienda::despachar (WASM)"]
+    w1 -->|"llamada a una función"| w2
+  end
+  comun["Compartido: App::despachar<br/>intermedios, rutas, reglas y SQL"]
+  n2 --> comun
+  w2 --> comun
+  comun --> rn["Base: SQLite en datos/tienda.db<br/>Pago: Culqi real o simulada<br/>Memoria: RSS del proceso"]
+  comun --> rw["Base: SQLite en memoria, copiada a localStorage<br/>Pago: solo pasarela simulada<br/>Memoria: lineal del módulo WASM"]

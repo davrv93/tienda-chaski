@@ -11,6 +11,13 @@ const PREFIJO = 'tienda-wasm:' + new URL('..', import.meta.url).pathname;
 const BASE = PREFIJO + ':base';
 const VERSION = PREFIJO + ':version';
 
+// Llave pública de prueba de Culqi, si `navegador/construir.sh` la dejó en la página.
+// Con ella la tienda abre el formulario de pago de Culqi y recibe un token de verdad.
+// El cargo se sigue simulando aquí: cobrar exige la llave secreta, y esa no puede
+// vivir en un navegador. Para el cobro completo hace falta el servidor.
+const llaveCulqi = document.querySelector('meta[name="culqi-publica"]')?.content || '';
+const conCulqi = /^pk_test_[A-Za-z0-9]+$/.test(llaveCulqi);
+
 let memoria = null;      // memoria lineal del módulo
 let ModuloTienda = null; // la clase exportada desde Rust
 let tienda = null;
@@ -129,6 +136,9 @@ export async function pedir(ruta, { method, headers, body }) {
   if (ruta === '/api/sistema' && estado === 200) {
     cuerpo = JSON.stringify(completarSistema(JSON.parse(new TextDecoder().decode(cuerpo))));
   }
+  if (ruta === '/api/config' && estado === 200 && conCulqi) {
+    cuerpo = JSON.stringify({ ...JSON.parse(new TextDecoder().decode(cuerpo)), culqi_publica: llaveCulqi });
+  }
   return new Response(estado === 204 ? null : cuerpo, { status: estado, headers: cabeceras });
 }
 
@@ -150,5 +160,7 @@ async function reiniciar() {
 }
 
 document.querySelector('.cabecera')?.after(el('p', { class: 'cinta cinta-demo' },
-  'Demostración en tu navegador: los datos se guardan solo en este equipo y los pagos son simulados. ',
+  conCulqi
+    ? 'Demostración en tu navegador: los datos se guardan solo en este equipo. El pago se pide con el formulario de Culqi en modo de prueba y el cargo se simula: no se cobra dinero real. '
+    : 'Demostración en tu navegador: los datos se guardan solo en este equipo y los pagos son simulados. ',
   el('button', { type: 'button', class: 'enlace', onclick: reiniciar }, 'Reiniciar datos de la demostración')));
