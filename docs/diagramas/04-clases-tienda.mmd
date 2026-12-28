@@ -1,0 +1,157 @@
+classDiagram
+  direction LR
+  class Estado {
+    +config: Config
+    +almacen: Almacen
+    +pasarela: Box~Pasarela~
+    +cobros: CobrosEnCurso
+  }
+  class Config {
+    +direccion: String
+    +puerto: u16
+    +hilos: usize
+    +negocio: String
+    +datos: String
+    +web: PathBuf
+    +docs: PathBuf
+    +admin_clave: String
+    +admin_generada: bool
+    +llaves: Option~Llaves~
+    +minutos_reserva: i64
+    +registrar: bool
+    +desde_entorno() Config
+  }
+  class Almacen {
+    -conexion: Mutex~Connection~
+    +abrir(datos) Almacen
+    +leer(f) T
+    +transaccion(f) T
+  }
+  class CobrosEnCurso {
+    +tomar(claves) Option~Guardian~
+    +en_curso(clave) bool
+  }
+  class Pasarela {
+    <<rasgo de culqi>>
+  }
+
+  class stock_rutas["stock::rutas"] {
+    <<rutas>>
+    +registrar(app)
+  }
+  class stock_reglas["stock (reglas)"] {
+    <<reglas>>
+    +buscar(c, id) Producto
+    +mover(c, producto_id, variacion)
+    +crear(c, nuevo, ahora) Producto
+    +movimiento_manual(c, id, pedido) Movimiento
+  }
+  class stock_repo["stock::repositorio"] {
+    <<solo SQL>>
+  }
+  class stock_modelo["stock::modelo"] {
+    <<modelo>>
+    Producto
+    Movimiento
+    NuevoProducto
+    CambiosProducto
+    MovimientoManual
+    Tipo
+  }
+
+  class pedidos_rutas["pedidos::rutas"] {
+    <<rutas>>
+    +registrar(app)
+  }
+  class pedidos_reglas["pedidos (reglas)"] {
+    <<reglas>>
+    +crear(c, nuevo, minutos, ahora) Pedido
+    +anular(estado, id) Pedido
+    +entregar(estado, id) Pedido
+    +barrer_vencidos(estado, ahora) usize
+    +anular_y_reponer(c, id, motivo, ahora)
+  }
+  class pedidos_repo["pedidos::repositorio"] {
+    <<solo SQL>>
+  }
+  class pedidos_modelo["pedidos::modelo"] {
+    <<modelo>>
+    Pedido
+    Item
+    Cliente
+    NuevoPedido
+    ItemPedido
+  }
+
+  class pagos {
+    <<rutas y reglas>>
+    +registrar(app)
+    +pagar_efectivo(estado, id) Pedido
+  }
+
+  class ventas_rutas["ventas::rutas"] {
+    <<rutas>>
+    +registrar(app)
+  }
+  class ventas_reglas["ventas (reglas)"] {
+    <<reglas>>
+    +reembolsar(estado, id, motivo) Venta
+    +marcar_reembolsada(estado, id, reembolso_id) Venta
+  }
+  class ventas_repo["ventas::repositorio"] {
+    <<solo SQL>>
+  }
+  class ventas_modelo["ventas::modelo"] {
+    <<modelo>>
+    Venta
+    PeticionReembolso
+    PeticionMarcar
+  }
+
+  class reportes_rutas["reportes::rutas"] {
+    <<rutas>>
+    +registrar(app)
+  }
+  class reportes_reglas["reportes (reglas)"] {
+    <<reglas>>
+    +resumen(c, rango) Resumen
+    +ventas_por_dia(c, dias, ahora) Vec
+    +ventas_csv(c, rango) String
+  }
+  class reportes_repo["reportes::repositorio"] {
+    <<solo SQL>>
+  }
+  class reportes_modelo["reportes::modelo"] {
+    <<modelo>>
+    Resumen
+    VentasDelDia
+    ProductoTop
+    PorMedio
+    PedidosPorEstado
+    Rango
+  }
+
+  Estado *-- Config
+  Estado *-- Almacen
+  Estado *-- CobrosEnCurso
+  Estado --> Pasarela
+
+  stock_rutas --> stock_reglas
+  stock_reglas --> stock_repo
+  stock_repo ..> stock_modelo
+  pedidos_rutas --> pedidos_reglas
+  pedidos_reglas --> pedidos_repo
+  pedidos_repo ..> pedidos_modelo
+  pedidos_reglas --> stock_reglas : mueve stock
+  pedidos_rutas --> pagos : efectivo
+  pagos --> pedidos_reglas
+  pagos --> ventas_repo
+  pagos --> Pasarela : cobrar
+  ventas_rutas --> ventas_reglas
+  ventas_reglas --> ventas_repo
+  ventas_repo ..> ventas_modelo
+  ventas_reglas --> pedidos_reglas : anular y reponer
+  ventas_reglas --> Pasarela : reembolsar
+  reportes_rutas --> reportes_reglas
+  reportes_reglas --> reportes_repo
+  reportes_repo ..> reportes_modelo

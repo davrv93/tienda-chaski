@@ -1,0 +1,129 @@
+classDiagram
+  direction LR
+  class App~E~ {
+    -estado: Arc~E~
+    +opciones: Opciones
+    -rutas: Vec
+    -antes: Vec~Antes~
+    -despues: Vec~Despues~
+    -estaticos: Vec
+    +nueva(estado) App
+    +estado() E
+    +ruta(metodo, patron, manejador) App
+    +get(patron, manejador) App
+    +post(patron, manejador) App
+    +put(patron, manejador) App
+    +patch(patron, manejador) App
+    +delete(patron, manejador) App
+    +antes(intermedio) App
+    +despues(intermedio) App
+    +estaticos(prefijo, carpeta) App
+    +despachar(peticion) Respuesta
+    +iniciar(direccion) Servidor
+    +escuchar(direccion)
+  }
+  class Opciones {
+    +hilos: usize
+    +cuerpo_maximo: usize
+    +tiempo_lectura: Duration
+    +registrar: bool
+  }
+  class Servidor {
+    +direccion: SocketAddr
+    +esperar()
+    +detener()
+  }
+  class Peticion {
+    +metodo: Metodo
+    +ruta: String
+    +argumentos: HashMap
+    +cabeceras: HashMap
+    +parametros: HashMap
+    +cuerpo: Vec~u8~
+    +ip: String
+    +nueva(metodo, ruta) Peticion
+    +con_json(valor) Peticion
+    +con_cabecera(nombre, valor) Peticion
+    +json() T
+    +parametro(nombre) Option~str~
+    +parametro_i64(nombre) i64
+    +argumento(nombre) Option~str~
+    +cabecera(nombre) Option~str~
+  }
+  class Respuesta {
+    +estado: u16
+    +cabeceras: Vec
+    +cuerpo: Vec~u8~
+    +nueva(estado, tipo, cuerpo) Respuesta
+    +json(estado, valor) Respuesta
+    +ok(valor) Respuesta
+    +creado(valor) Respuesta
+    +texto(estado, texto) Respuesta
+    +html(estado, html) Respuesta
+    +error(estado, mensaje) Respuesta
+    +sin_contenido() Respuesta
+    +redirigir(a) Respuesta
+    +con_cabecera(nombre, valor) Respuesta
+    +poner_cabecera(nombre, valor)
+    +cuerpo_json() Value
+  }
+  class ErrorHttp {
+    +estado: u16
+    +mensaje: String
+    +nuevo(estado, mensaje) ErrorHttp
+    +invalido(mensaje) ErrorHttp
+    +no_autorizado(mensaje) ErrorHttp
+    +pago_rechazado(mensaje) ErrorHttp
+    +no_encontrado(mensaje) ErrorHttp
+    +conflicto(mensaje) ErrorHttp
+    +interno(mensaje) ErrorHttp
+  }
+  class Metodo {
+    <<enumeración>>
+    Get
+    Post
+    Put
+    Patch
+    Delete
+    Head
+    Options
+  }
+  class memoria {
+    <<módulo>>
+    +uso() Option~Memoria~
+    +legible(bytes) String
+  }
+  class Memoria {
+    +residente_bytes: u64
+    +pico_bytes: u64
+  }
+  class metricas {
+    <<módulo>>
+    +instantanea() Instantanea
+  }
+  class Instantanea {
+    +peticiones: u64
+    +errores: u64
+    +en_curso: u64
+    +segundos_activo: u64
+    +hilos: usize
+  }
+  class entorno {
+    <<módulo>>
+    +cargar(ruta) usize
+    +texto(nombre) Option~String~
+    +texto_o(nombre, defecto) String
+    +numero_o(nombre, defecto) T
+  }
+  class azar {
+    <<módulo>>
+    +hex(bytes) String
+  }
+  App *-- Opciones
+  App ..> Servidor : iniciar
+  App ..> Peticion : recibe
+  App ..> Respuesta : devuelve
+  Peticion --> Metodo
+  ErrorHttp ..> Respuesta : se convierte en
+  memoria ..> Memoria
+  metricas ..> Instantanea

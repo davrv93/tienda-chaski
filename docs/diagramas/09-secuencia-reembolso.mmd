@@ -1,0 +1,37 @@
+sequenceDiagram
+  autonumber
+  actor G as Administrador
+  participant P as Panel
+  participant T as Tienda (Chaski)
+  participant A as Pasarela (API de Culqi)
+  participant D as SQLite
+
+  G->>P: Reembolsar y confirma
+  P->>T: POST reembolsar la venta 2<br/>(X-Admin-Clave, motivo)
+  T->>D: lee la venta
+  Note over T: toma el candado del pedido<br/>y vuelve a leer la venta
+  alt ya reembolsada, o cobrada con otra pasarela
+    T-->>P: 409, no cambia nada
+  else venta en efectivo, sin cargo_id
+    T->>D: transacción: venta reembolsada,<br/>pedido anulado, stock de vuelta
+    T-->>P: 200 venta
+  else cargo de la pasarela actual
+    T->>A: reembolsar (POST /v2/refunds)
+    alt aprobado
+      A-->>T: ref_
+      T->>D: transacción: venta reembolsada,<br/>pedido anulado, stock de vuelta
+      T-->>P: 200 venta
+    else rechazado
+      A-->>T: 4xx
+      T-->>P: 409, la venta sigue pagada
+    else respuesta incierta (sin respuesta o 5xx)
+      Note over T: consola: REEMBOLSO INCIERTO
+      T-->>P: 502, revisar CulqiPanel
+      G->>A: confirma en CulqiPanel que se devolvió
+      G->>P: Ya se reembolsó en CulqiPanel
+      P->>T: POST marcar-reembolsada<br/>(reembolso_id)
+      T->>D: transacción: venta reembolsada,<br/>pedido anulado, stock de vuelta
+      Note over T,A: no llama a la pasarela
+      T-->>P: 200 venta
+    end
+  end

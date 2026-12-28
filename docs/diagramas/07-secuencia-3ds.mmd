@@ -1,0 +1,28 @@
+sequenceDiagram
+  autonumber
+  actor C as Comprador
+  participant N as Navegador
+  participant S as Culqi3DS
+  participant T as Tienda (Chaski)
+  participant A as API de Culqi
+  participant D as SQLite
+
+  N->>T: POST /api/pedidos/4/pagar (clave, token)
+  T->>A: POST /v2/charges
+  A-->>T: 200 con action_code REVIEW
+  Note over T,A: es un 2xx pero no hay dinero cobrado
+  T-->>N: 200 necesita_3ds, el pedido sigue pendiente
+  N->>S: carga 3ds.culqi.com e inicia<br/>la verificación del token
+  S->>C: el banco pide confirmar la identidad
+  C->>S: responde al desafío
+  S-->>N: mensaje con parameters3DS
+  N->>T: POST /api/pedidos/4/pagar (clave, token, auth3ds)
+  T->>A: POST /v2/charges con authentication_3DS
+  alt autenticación correcta
+    A-->>T: 201 cargo
+    T->>D: venta y pedido pagado
+    T-->>N: 200 estado pagado
+  else el banco no aprueba
+    A-->>T: 4xx
+    T-->>N: 402, el pedido sigue pendiente
+  end

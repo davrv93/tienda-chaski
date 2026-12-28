@@ -1,0 +1,42 @@
+sequenceDiagram
+  autonumber
+  actor C as Comprador
+  participant N as Navegador
+  participant K as Checkout de Culqi
+  participant T as Tienda (Chaski)
+  participant L as Librería culqi
+  participant A as API de Culqi
+  participant D as SQLite
+
+  C->>N: llena sus datos y pulsa Pagar
+  N->>T: POST /api/pedidos (cliente, items con id y cantidad)
+  T->>D: transacción: precios de la base, total y salida de stock
+  D-->>T: pedido P-000004 pendiente, stock reservado
+  T-->>N: 201 pedido con total_centimos y clave
+  N->>K: Culqi.open() con el total del pedido
+  C->>K: datos de tarjeta o de Yape
+  K-->>N: token tkn_ o ype_
+  N->>T: POST /api/pedidos/4/pagar (clave, token, dispositivo)
+  T->>D: barrido de vencidos, lee el pedido y compara la clave
+  Note over T: valida la forma del token y toma el candado<br/>por pedido y por token (CobrosEnCurso)
+  T->>L: cobrar el monto del pedido
+  Note over T,D: la llamada a la red se hace sin el candado de la base
+  L->>A: POST /v2/charges (Bearer llave secreta)
+  alt 201 con monto y moneda iguales
+    A-->>L: cargo chr_
+    L-->>T: Aprobado(cargo)
+    T->>D: transacción: inserta venta y pasa el pedido a pagado
+    T-->>N: 200 estado pagado y pedido
+    N-->>C: comprobante
+  else 4xx rechazado
+    A-->>L: user_message
+    L-->>T: ErrorCulqi Rechazado
+    T-->>N: 402 con el mensaje, el pedido sigue pendiente
+  else 401 o llaves mal puestas
+    L-->>T: ErrorCulqi Autenticacion o Configuracion
+    T-->>N: 502, no se hizo ningún cobro
+  else sin respuesta, 5xx o respuesta rara
+    L-->>T: ErrorCulqi Red o Inesperado
+    Note over T: consola: COBRO INCIERTO
+    T-->>N: 502, revisar antes de reintentar
+  end

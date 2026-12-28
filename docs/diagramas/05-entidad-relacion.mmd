@@ -1,0 +1,63 @@
+erDiagram
+  direction LR
+  productos ||--o{ movimientos : "tiene en su kárdex"
+  productos ||--o{ pedido_items : "se pide en"
+  pedidos ||--|{ pedido_items : "contiene"
+  pedidos ||--o| ventas : "se cobra una vez"
+
+  productos {
+    INTEGER id PK
+    TEXT sku UK
+    TEXT nombre
+    TEXT descripcion
+    INTEGER precio_centimos "mayor que 0"
+    INTEGER stock "no negativo"
+    INTEGER stock_minimo "no negativo"
+    INTEGER activo
+    TEXT creado_en
+  }
+  movimientos {
+    INTEGER id PK
+    INTEGER producto_id FK
+    TEXT tipo "entrada, salida o ajuste"
+    TEXT motivo "inicial, compra, merma, ajuste, pedido, anulacion, reembolso"
+    INTEGER cantidad "variación con signo"
+    INTEGER stock_resultante
+    TEXT referencia "código del pedido"
+    TEXT nota
+    TEXT creado_en
+  }
+  pedidos {
+    INTEGER id PK
+    TEXT codigo UK "P-000001"
+    TEXT clave "32 hex al azar"
+    TEXT estado "pendiente, pagado, entregado, anulado"
+    TEXT cliente_nombre
+    TEXT cliente_email
+    TEXT cliente_telefono
+    INTEGER total_centimos
+    TEXT creado_en
+    TEXT vence_en
+    TEXT actualizado_en
+  }
+  pedido_items {
+    INTEGER id PK
+    INTEGER pedido_id FK
+    INTEGER producto_id FK
+    TEXT nombre "copia al momento de pedir"
+    INTEGER cantidad
+    INTEGER precio_centimos "copia al momento de pedir"
+    INTEGER subtotal_centimos
+  }
+  ventas {
+    INTEGER id PK
+    INTEGER pedido_id FK, UK
+    INTEGER total_centimos
+    TEXT medio "tarjeta, yape, efectivo, simulado"
+    TEXT cargo_id UK "chr_ o nulo"
+    TEXT estado "pagada o reembolsada"
+    TEXT reembolso_id
+    TEXT creado_en
+    TEXT reembolsado_en
+    TEXT pasarela "culqi, simulada o vacío en efectivo"
+  }

@@ -1,0 +1,12 @@
+flowchart LR
+  alta["Crear producto<br/>(o siembra inicial)"] -->|"entrada, inicial"| mover
+  compra["Panel: entrada"] -->|"entrada, compra"| mover
+  merma["Panel: salida"] -->|"salida, merma"| mover
+  ajuste["Panel: ajuste<br/>(conteo, cantidad final)"] -->|"ajuste, ajuste"| mover
+  crear["Crear pedido"] -->|"salida, pedido"| mover
+  anular["Anular o vencer<br/>un pendiente"] -->|"entrada, anulacion"| mover
+  reembolso["Reembolsar<br/>una venta"] -->|"entrada, reembolso"| mover
+  mover{{"stock::mover<br/>dentro de una transacción"}}
+  mover -->|"resultado negativo"| no["409 sin stock,<br/>no cambia nada"]
+  mover -->|"actualiza"| p[("productos.stock")]
+  mover -->|"anota una fila"| k[("movimientos")]

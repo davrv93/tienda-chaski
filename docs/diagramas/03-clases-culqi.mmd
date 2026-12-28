@@ -1,0 +1,155 @@
+classDiagram
+  direction LR
+  class Pasarela {
+    <<rasgo>>
+    +nombre() str
+    +es_prueba() bool
+    +cobrar(cargo) ResultadoCargo
+    +reembolsar(reembolso) Reembolso
+    +consultar_cargo(id) Cargo
+  }
+  class Culqi {
+    -secreta: String
+    -publica: Option~String~
+    -api: String
+    -segura: String
+    -tiempo_limite: Duration
+    -agente: Agent
+    +nuevo(llave_secreta) Culqi
+    +con_llave_publica(llave) Culqi
+    +con_bases(api, segura) Culqi
+    +con_tiempo_limite(limite) Culqi
+    +es_prueba() bool
+    +crear_cargo(cargo) ResultadoCargo
+    +obtener_cargo(id) Cargo
+    +crear_reembolso(reembolso) Reembolso
+    +crear_orden(orden) Orden
+    +obtener_orden(id) Orden
+    +crear_token_de_prueba(tarjeta) Token
+  }
+  class Simulada {
+    -cargos: Mutex
+    -reembolsados_ajenos: Mutex
+    -contador: AtomicU64
+    +nueva() Simulada
+  }
+  class NuevoCargo {
+    +monto: i64
+    +moneda: String
+    +email: String
+    +token: String
+    +descripcion: Option~String~
+    +antifraude: Option~Antifraude~
+    +metadatos: BTreeMap
+    +autenticacion_3ds: Option~Value~
+    +nuevo(monto, email, token) NuevoCargo
+    +con_descripcion(texto) NuevoCargo
+    +con_antifraude(datos) NuevoCargo
+    +con_metadato(clave, valor) NuevoCargo
+    +con_3ds(parametros) NuevoCargo
+  }
+  class Antifraude {
+    +nombres: String
+    +apellidos: String
+    +telefono: String
+    +direccion: Option~String~
+    +ciudad: Option~String~
+    +codigo_pais: Option~String~
+    +huella_dispositivo: Option~String~
+  }
+  class ResultadoCargo {
+    <<enumeración>>
+    Aprobado(Cargo)
+    Requiere3ds
+  }
+  class Cargo {
+    +id: String
+    +monto: i64
+    +moneda: String
+    +email: Option~String~
+    +referencia: Option~String~
+    +marca: Option~String~
+    +crudo: Value
+  }
+  class NuevoReembolso {
+    +cargo_id: String
+    +monto: i64
+    +motivo: MotivoReembolso
+  }
+  class MotivoReembolso {
+    <<enumeración>>
+    SolicitudComprador
+    Duplicado
+    Fraudulento
+    +como_texto() str
+    +desde_texto(texto) Option~Self~
+  }
+  class Reembolso {
+    +id: String
+    +cargo_id: String
+    +monto: i64
+    +crudo: Value
+  }
+  class NuevaOrden {
+    +monto: i64
+    +moneda: String
+    +descripcion: String
+    +numero: String
+    +cliente: ClienteOrden
+    +vence_en: i64
+  }
+  class ClienteOrden {
+    +nombres: String
+    +apellidos: String
+    +email: String
+    +telefono: String
+  }
+  class Orden {
+    +id: String
+    +monto: i64
+    +estado: String
+    +codigo_pago: Option~String~
+    +crudo: Value
+  }
+  class TarjetaDePrueba {
+    +numero: String
+    +cvv: String
+    +mes: String
+    +anio: String
+    +email: String
+  }
+  class Token {
+    +id: String
+    +crudo: Value
+  }
+  class ErrorCulqi {
+    <<enumeración>>
+    Configuracion
+    Red
+    Autenticacion
+    Rechazado
+    Inesperado
+    +mensaje_usuario() String
+  }
+  class Evento["webhook::Evento"] {
+    +id: String
+    +tipo: String
+    +datos: Value
+    +objeto_id() Option~str~
+  }
+  Pasarela <|.. Culqi
+  Pasarela <|.. Simulada
+  Pasarela ..> NuevoCargo
+  NuevoCargo o-- Antifraude
+  Pasarela ..> ResultadoCargo
+  ResultadoCargo --> Cargo
+  Pasarela ..> NuevoReembolso
+  NuevoReembolso --> MotivoReembolso
+  Pasarela ..> Reembolso
+  Culqi ..> NuevaOrden
+  NuevaOrden *-- ClienteOrden
+  Culqi ..> Orden
+  Culqi ..> TarjetaDePrueba
+  Culqi ..> Token
+  Culqi ..> ErrorCulqi : errores
+  Evento ..> ErrorCulqi : interpretar

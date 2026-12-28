@@ -1,0 +1,9 @@
+stateDiagram-v2
+  direction TB
+  [*] --> pendiente : crear pedido<br/>salida de stock (pedido)
+  pendiente --> pagado : pagar o pagar en efectivo<br/>no mueve stock
+  pendiente --> anulado : anular o vencer<br/>entrada de stock (anulacion)
+  pagado --> entregado : entregar<br/>no mueve stock
+  pagado --> anulado : reembolsar la venta<br/>entrada de stock (reembolso)
+  entregado --> anulado : reembolsar la venta<br/>entrada de stock (reembolso)
+  anulado --> [*]

@@ -1,0 +1,37 @@
+flowchart TB
+  subgraph navegador["Navegador del comprador y del administrador"]
+    web["Web: index.html, admin.html y diagramas.html<br/>tienda.js, admin.js, comun.js"]
+    checkout["Checkout v4 y Culqi3DS<br/>(scripts de Culqi)"]
+  end
+
+  subgraph proceso["Un solo proceso: binario tienda"]
+    chaski["Chaski<br/>servidor HTTP, enrutador, estáticos<br/>(recibe también el webhook)"]
+    subgraph modulos["Módulos de la tienda"]
+      sistema["sistema"]
+      stock["stock"]
+      pedidos["pedidos"]
+      pagos["pagos"]
+      ventas["ventas"]
+      reportes["reportes"]
+    end
+    almacen["almacen<br/>Mutex con una conexión"]
+    lib["librería culqi<br/>rasgo Pasarela: Culqi o Simulada"]
+  end
+
+  bd[("SQLite<br/>datos/tienda.db")]
+  api["API de Culqi<br/>api.culqi.com"]
+
+  web -->|"HTTP y JSON"| chaski
+  web --> checkout
+  checkout <-->|"tarjeta o Yape, devuelve token"| servidores["Servidores de Culqi"]
+  chaski --> modulos
+  stock --> almacen
+  pedidos --> almacen
+  pagos --> almacen
+  ventas --> almacen
+  reportes --> almacen
+  sistema --> almacen
+  almacen --> bd
+  pagos -->|"cobrar"| lib
+  ventas -->|"reembolsar"| lib
+  lib -->|"HTTPS con la llave secreta"| api

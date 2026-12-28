@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="es-PE">
+<head>
+  <meta charset="utf-8">
+  <meta name="modo" content="navegador">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Diagramas</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/base.css">
+  <style>
+    .disposicion { display: grid; gap: 2rem; align-items: start; grid-template-columns: minmax(0, 1fr); }
+    @media (min-width: 900px) {
+      .disposicion { grid-template-columns: 15rem minmax(0, 1fr); }
+      .indice { position: sticky; top: 1rem; max-height: calc(100vh - 5rem); overflow: auto; }
+    }
+    .indice ol { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--linea); }
+    .indice a { display: flex; gap: 0.6rem; padding: 0.4rem 0.25rem; border-bottom: 1px solid var(--linea); text-decoration: none; color: var(--tinta); font-size: 0.9rem; }
+    .indice a:hover { color: var(--acento); }
+    .indice a span { color: var(--suave); font-family: var(--codigo); font-size: 0.8rem; }
+    .contenido { min-width: 0; }
+    .contenido > p { max-width: 68ch; margin-top: 0.35rem; }
+    .lamina { margin-top: 2rem; scroll-margin-top: 1rem; }
+    .lamina header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1rem; }
+    .lamina > p { max-width: 68ch; color: var(--suave); margin: 0.35rem 0 0.75rem; font-size: 0.93rem; }
+    .lienzo { background: var(--hoja); border: 1px solid var(--linea); border-radius: 4px; padding: 1rem; overflow-x: auto; }
+    .lienzo svg { display: block; margin: 0 auto; height: auto; }
+    .lienzo pre, pre.fuente { margin: 0; font-family: var(--codigo); font-size: 0.78rem; line-height: 1.45; overflow: auto; }
+    pre.fuente { background: var(--hundido); border: 1px solid var(--linea); border-radius: 4px; padding: 0.85rem; margin-top: 0.5rem; max-height: 26rem; }
+  </style>
+</head>
+<body>
+  <header class="cabecera">
+    <div>
+      <a class="marca" href="./"><img src="favicon.svg" alt=""><strong><span id="negocio">Tienda</span>, diagramas</strong></a>
+      <nav aria-label="Secciones">
+        <a href="./">Ver tienda</a>
+        <a href="admin.html">Panel</a>
+        <a href="diagramas.html" aria-current="page">Diagramas</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="disposicion">
+      <nav class="indice" aria-label="Índice de diagramas"><ol id="indice"></ol></nav>
+      <div class="contenido">
+        <h1>Diagramas del proyecto</h1>
+        <p class="suave">Cómo está armado el sistema, de lo general a lo particular. Cada dibujo sale de un archivo <span class="codigo">.mmd</span> de la carpeta <span class="codigo">docs/diagramas</span>.</p>
+        <p class="mensaje-error" id="sin-mermaid" role="status" hidden>No se pudo cargar la librería de dibujo (no hay acceso al CDN y falta docs/vendor/mermaid.min.js). Se muestra el texto de cada diagrama.</p>
+        <div id="laminas"></div>
+      </div>
+    </div>
+  </main>
+
+  <script type="module">
+    import { el, api } from './js/comun.js';
+
+    const DIAGRAMAS = [
+      ['01-arquitectura', 'Arquitectura', 'Las piezas y quién depende de quién. Los datos de la tarjeta van del navegador a Culqi; la tienda solo recibe un token.'],
+      ['02-clases-chaski', 'Clases de Chaski', 'El framework web propio: la aplicación, la petición, la respuesta y los módulos de memoria, métricas, entorno y azar.'],
+      ['03-clases-culqi', 'Clases de la librería culqi', 'El rasgo Pasarela y sus dos implementaciones, Culqi y Simulada, con los tipos de cargos, reembolsos, órdenes y errores.'],
+      ['04-clases-tienda', 'Clases de la tienda', 'Cada módulo separa rutas, reglas, repositorio y modelo. El cobro depende del rasgo Pasarela, no de Culqi.'],
+      ['05-entidad-relacion', 'Entidad-relación', 'Las cinco tablas de SQLite. Un pedido tiene como máximo una venta, y cada cambio de stock deja un movimiento.'],
+      ['06-secuencia-pago', 'Pago con tarjeta o Yape', 'El stock se reserva al crear el pedido y el monto lo calcula el servidor. Solo un 201 que coincide cuenta como cobro.'],
+      ['07-secuencia-3ds', 'Verificación 3DS', 'El 200 con REVIEW no es un cobro: el navegador autentica con el banco y se repite el cargo.'],
+      ['08-estados-pedido', 'Estados del pedido', 'Los cuatro estados y qué movimiento de stock provoca cada transición.'],
+      ['09-secuencia-reembolso', 'Reembolso', 'Primero la pasarela, después la base. Los candados evitan pedir dos veces la misma devolución.'],
+      ['10-ciclo-peticion', 'Ciclo de una petición en Chaski', 'Desde que se acepta la conexión hasta la respuesta, con cada punto donde puede salir un error.'],
+      ['11-flujo-stock', 'Kárdex', 'Qué operación genera qué movimiento. Todo pasa por una sola función, stock::mover.'],
+    ];
+
+    const $ = s => document.querySelector(s);
+    const oscuro = matchMedia('(prefers-color-scheme: dark)');
+
+    api('/api/config').then(c => { $('#negocio').textContent = c.negocio; }).catch(() => {});
+
+    const laminas = DIAGRAMAS.map(([archivo, titulo, texto]) => {
+      const lienzo = el('div', { class: 'lienzo', role: 'img', 'aria-label': titulo }, 'Cargando…');
+      const fuente = el('pre', { class: 'fuente', id: `fuente-${archivo}`, hidden: true });
+      const boton = el('button', {
+        type: 'button', class: 'boton secundario chico', 'aria-expanded': 'false', 'aria-controls': `fuente-${archivo}`,
+        onclick: () => {
+          fuente.hidden = !fuente.hidden;
+          boton.textContent = fuente.hidden ? 'Ver fuente' : 'Ocultar fuente';
+          boton.setAttribute('aria-expanded', String(!fuente.hidden));
+        },
+      }, 'Ver fuente');
+      const ampliar = el('button', {
+        type: 'button', class: 'boton secundario chico', hidden: true, 'aria-pressed': 'false',
+        onclick: () => {
+          datos.real = !datos.real;
+          ampliar.textContent = datos.real ? 'Ajustar' : 'Tamaño real';
+          ampliar.setAttribute('aria-pressed', String(datos.real));
+          medir(datos);
+        },
+      }, 'Tamaño real');
+      const datos = { archivo, lienzo, fuente, ampliar, codigo: '', natural: 0, real: false };
+      $('#laminas').append(el('section', { class: 'lamina', id: archivo },
+        el('header', {}, el('h2', {}, titulo), el('div', { class: 'acciones' }, ampliar, boton)),
+        el('p', {}, texto), lienzo, fuente));
+      $('#indice').append(el('li', {}, el('a', { href: `#${archivo}` }, el('span', {}, archivo.slice(0, 2)), titulo)));
+      return datos;
+    });
+
+    await Promise.all(laminas.map(async l => {
+      try {
+        const r = await fetch(`docs/diagramas/${l.archivo}.mmd`);
+        if (!r.ok) throw new Error(r.status);
+        l.codigo = await r.text();
+        l.fuente.textContent = l.codigo;
+      } catch {
+        l.lienzo.textContent = `No se pudo leer docs/diagramas/${l.archivo}.mmd. Arranca la tienda desde la carpeta del proyecto.`;
+      }
+    }));
+
+    // Primero el CDN: así el servidor no gasta memoria sirviendo 3 MB. Si no responde
+    // (sin internet o bloqueado), se usa la copia que viene en docs/vendor.
+    let mermaid = null;
+    try {
+      mermaid = (await import('https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs')).default;
+    } catch {
+      try {
+        await new Promise((ok, mal) => document.head.append(el('script', { src: 'docs/vendor/mermaid.min.js', onload: ok, onerror: mal })));
+        mermaid = window.mermaid || null;
+      } catch {}
+    }
+    if (!mermaid) {
+      $('#sin-mermaid').hidden = false;
+      for (const l of laminas) if (l.codigo) l.lienzo.replaceChildren(el('pre', {}, l.codigo));
+    }
+
+    function medir(l) {
+      const dibujo = l.lienzo.querySelector('svg');
+      if (!dibujo) return;
+      const disponible = l.lienzo.clientWidth - 34;
+      const ajustado = Math.min(l.natural, Math.max(disponible, l.natural * 0.52));
+      dibujo.style.maxWidth = 'none';
+      dibujo.style.width = `${l.real ? l.natural : ajustado}px`;
+      l.ampliar.hidden = l.natural <= disponible;
+    }
+    addEventListener('resize', () => laminas.forEach(l => l.natural && medir(l)));
+
+    let vuelta = 0;
+    async function dibujar() {
+      const turno = ++vuelta;
+      const css = getComputedStyle(document.documentElement);
+      const v = nombre => css.getPropertyValue(nombre).trim();
+      const [hoja, hundido, tinta, linea, tenue, fondo] =
+        ['--hoja', '--hundido', '--tinta', '--linea-fuerte', '--acento-tenue', '--fondo'].map(v);
+      mermaid.initialize({
+        startOnLoad: false,
+        securityLevel: 'strict',
+        theme: 'base',
+        fontFamily: v('--letra'),
+        sequence: { actorMargin: 20, width: 150, noteMargin: 8, messageMargin: 30, mirrorActors: false, wrap: true },
+        flowchart: { nodeSpacing: 30, rankSpacing: 45 },
+        themeVariables: {
+          darkMode: oscuro.matches,
+          background: hoja, fontSize: '14px',
+          primaryColor: tenue, primaryTextColor: tinta, primaryBorderColor: linea,
+          secondaryColor: hundido, secondaryTextColor: tinta, secondaryBorderColor: linea,
+          tertiaryColor: fondo, tertiaryTextColor: tinta, tertiaryBorderColor: linea,
+          lineColor: linea, textColor: tinta, mainBkg: tenue, nodeBorder: linea,
+          classText: tinta, clusterBkg: hundido, clusterBorder: linea, edgeLabelBackground: hoja,
+          actorBkg: tenue, actorBorder: linea, actorTextColor: tinta, actorLineColor: linea,
+          signalColor: tinta, signalTextColor: tinta, labelBoxBkgColor: hundido, labelBoxBorderColor: linea,
+          labelTextColor: tinta, loopTextColor: tinta, noteBkgColor: v('--ojo-fondo'), noteTextColor: tinta,
+          noteBorderColor: linea, sequenceNumberColor: hoja, activationBkgColor: hundido,
+          attributeBackgroundColorOdd: hoja, attributeBackgroundColorEven: hundido,
+          rowOdd: hoja, rowEven: hundido,
+        },
+      });
+      for (const l of laminas) {
+        if (turno !== vuelta) return;
+        if (!l.codigo) continue;
+        try {
+          const { svg } = await mermaid.render(`d-${l.archivo}-${turno}`, l.codigo);
+          l.lienzo.innerHTML = svg;
+          const dibujo = l.lienzo.querySelector('svg');
+          // Entra entero hasta donde el texto se siga leyendo; más allá, se desplaza de lado.
+          l.natural = dibujo.viewBox.baseVal.width;
+          medir(l);
+          l.lienzo.dataset.estado = 'dibujado';
+        } catch (x) {
+          l.lienzo.dataset.estado = 'fallo';
+          l.lienzo.replaceChildren(el('p', { class: 'mensaje-error' }, `No se pudo dibujar: ${x.message}`), el('pre', {}, l.codigo));
+        }
+      }
+      if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+    }
+
+    if (mermaid) {
+      await dibujar();
+      oscuro.addEventListener('change', dibujar);
+    }
+  </script>
+</body>
+</html>

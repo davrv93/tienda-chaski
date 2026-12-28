@@ -1,0 +1,27 @@
+flowchart TD
+  A["Hilo chaski-acepta: accept()"] --> S["Sala de espera (hilo chaski-portero)<br/>mira cada socket con peek, sin bloquearse"]
+  S -->|"callada hasta el plazo, cerrada<br/>o la más antigua con la sala llena"| X0["Se cierra sin ocupar un hilo"]
+  S -->|"tiene datos"| B{"¿Cabe en la cola?"}
+  B -->|no| C["503 Servidor ocupado"]
+  B -->|sí| D["Cola acotada (sync_channel)"]
+  D --> E["Un hilo chaski-N toma la conexión"]
+  E --> F["http::leer<br/>plazo total de lectura"]
+  F -->|"cortada o muy lenta"| X["Se cierra sin responder"]
+  F -->|rechazada| R["400 mal formada<br/>405 método desconocido<br/>411 Transfer-Encoding<br/>413 cuerpo demasiado grande<br/>431 cabeceras de más de 16 KB"]
+  F -->|correcta| G["App::despachar"]
+  G --> H{"¿Un intermedio antes<br/>devuelve respuesta?"}
+  H -->|sí| M["Intermedios despues"]
+  H -->|no| I{"enrutador::buscar"}
+  I -->|"ruta y método"| J["Manejador<br/>Ok o ErrorHttp"]
+  I -->|"ruta con otro método"| K["405 con Allow<br/>(204 si es OPTIONS)"]
+  I -->|"sin ruta"| L{"¿GET o HEAD y<br/>hay archivo estático?"}
+  L -->|sí| L1["200 archivo"]
+  L -->|no| L2["404"]
+  J -->|"pánico"| P["500 Error interno"]
+  J --> M
+  K --> M
+  L1 --> M
+  L2 --> M
+  P --> M
+  M --> N["http::escribir<br/>Content-Length y Connection: close"]
+  R --> N
